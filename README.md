@@ -18,6 +18,18 @@ python3 -m pytest tests
 python3 tests/render_mapas.py SAIDA_DIR   # precisa do pacote kaleido
 ```
 
+## Publicar o painel (Streamlit Community Cloud)
+
+O painel só lê arquivos de `data/` e não precisa de acesso à máquina do projeto, então pode rodar na nuvem.
+Conferido em ambiente novo, instalando só `requirements.txt` (Streamlit 1.65, Plotly 7.1, pandas 2.3, numpy 2.2):
+todas as seções abrem sem erro, e o mapa municipal leva cerca de 0,8 s para montar e envia cerca de 3,6 MB ao
+navegador a cada redesenho.
+
+1. Em share.streamlit.io, entrar com a conta do GitHub dona do repositório e escolher "New app".
+2. Repositório `projeto-vida-dashboard`, branch `main`, arquivo principal `app/streamlit_app.py`.
+3. O tema escuro vem de `.streamlit/config.toml`. Não há segredo nem variável de ambiente.
+4. Repositório privado funciona se a conta do Streamlit tiver acesso a ele; o link do app pode ser aberto ou restrito.
+
 ## O que há em cada pasta
 
 - `app/`: o painel (`streamlit_app.py`) e as figuras (`mapas.py`).

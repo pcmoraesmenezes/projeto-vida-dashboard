@@ -136,7 +136,8 @@ def carregar():
     mun = pd.read_csv(DATA / "municipios.csv", dtype={"cod": str})
     nomes = pd.read_csv(DATA / "municipios_nomes.csv", dtype=str)
     nomes = {c[:6]: f"{n} ({u})" for c, n, u in zip(nomes["cod7"], nomes["nome"], nomes["uf"])}
-    return perfil, fontes, amostras, mun, nomes
+    popproj = pd.read_csv(DATA / "pop_uf_projecao.csv")
+    return perfil, fontes, amostras, mun, nomes, popproj
 
 
 @st.cache_resource
@@ -147,7 +148,7 @@ def carregar_geo():
     return uf, m, sete
 
 
-perfil, fontes, amostras, mun, nomes = carregar()
+perfil, fontes, amostras, mun, nomes, popproj = carregar()
 
 
 # ------------------------------------------------------------------ formatação
@@ -198,7 +199,10 @@ def info_tabela(k):
 
 
 def incompletos_chave(chave):
-    return {} if chave == "sih" else incompletos(FAMILIAS[chave]["arq"])
+    """Meses faltantes por ano. O SIH atual não tem meses próprios; usa os da 1ª versão, que cobre os mesmos anos."""
+    arq = "sihsus_internacoes.csv" if chave == "sih" else FAMILIAS[chave]["arq"]
+    inc = incompletos(arq)
+    return {a: n for a, n in inc.items() if a in serie_total(chave).index}
 
 
 def incompletos(arq):
@@ -209,9 +213,15 @@ def incompletos(arq):
 
 
 def pop_uf():
-    p = mun[mun["base"] == "ibge"].copy()
-    p["uf"] = p["cod"].str[:2]
-    return p.groupby(["ano", "uf"])["valor"].sum()
+    """População por estado (índice ano, código IBGE de 2 dígitos): projeção do IBGE por estado, uma série só, de 2000
+    a 2070. As estimativas municipais de 2015 a 2021 são de outra revisão e diferem até 10% por estado."""
+    p = popproj.copy()
+    p["uf"] = p["uf"].map(SIGLA_COD)
+    return p.groupby(["ano", "uf"])["pop"].sum()
+
+
+def anos_municipais_com_populacao():
+    return {int(a) for a in mun[mun["base"] == "ibge"]["ano"].unique()}
 
 
 def valores_uf(chave, ano):
@@ -227,9 +237,9 @@ def valores_uf(chave, ano):
     return reg[reg["uf"].isin(UF)].groupby("uf")["valor"].sum()
 
 
-def anos_com_taxa(chave):
-    """Anos em que há contagem completa e população para dividir."""
-    pop = {a for a, _ in pop_uf().index}
+def anos_com_taxa(chave, nivel):
+    """Anos em que há contagem completa e população para dividir (a população muda com o nível)."""
+    pop = {a for a, _ in pop_uf().index} if nivel == "Estados" else anos_municipais_com_populacao()
     return sorted(pop & (set(serie_total(chave).index) - set(incompletos_chave(chave))))
 
 
@@ -334,7 +344,7 @@ elif secao == SECOES[3]:
         if fam["taxa"] else "Total"
     taxa = medida != "Total"
     if taxa:
-        anos = anos_com_taxa(chave)
+        anos = anos_com_taxa(chave, nivel)
     elif nivel == "Estados" and chave in ("sim", "sib"):
         anos = sorted(int(a) for a in perfil[fam["arq"]]["por_ano"])
     else:
@@ -364,6 +374,7 @@ elif secao == SECOES[3]:
         achado = (f"{len(v)} das 27 UFs com dado em {ano}. Maior valor: {UF[top.index[0]]}, "
                   f"{decimal(top.iloc[0], casas)} {unidade}.")
         rank_tit = f"Os 10 estados com mais {fam['unidade']}" + (" por 100 mil" if taxa else "")
+        tabela = pd.DataFrame({"Estado": [UF[c] for c in v.index], unidade: v.values}).sort_values(unidade, ascending=False)
     else:
         casos = mun[(mun["base"] == chave) & (mun["ano"] == ano)].set_index("cod")["valor"]
         d = casos.copy()
@@ -391,6 +402,8 @@ elif secao == SECOES[3]:
         rank = fig.barras([nomes.get(c, c) for c in top.index], list(top.values), [decimal(x, casas) for x in top.values],
                           cor, ref, ref_txt)
         achado = f"{inteiro(len(d))} de {inteiro(len(geo_mun['features']))} municípios com dado em {ano}."
+        tabela = pd.DataFrame({"Município": [nomes.get(c, c) for c in d.index], "Código IBGE": list(d.index),
+                               unidade: d.values}).sort_values(unidade, ascending=False)
         total_ano = serie_total(chave).get(ano)
         if not taxa and total_ano:
             fora = max(float(total_ano) - float(casos[casos.index.isin(sete)].sum()), 0.0)
@@ -406,12 +419,20 @@ elif secao == SECOES[3]:
         st.markdown(f"**{rank_tit}, {ano}**")
         st.plotly_chart(rank, width="stretch", config={"responsive": True})
     st.success(achado)
+    with st.expander("Ver os números deste mapa"):
+        st.dataframe(tabela, hide_index=True, width="stretch", height=320)
+        st.download_button("Baixar CSV", tabela.to_csv(index=False).encode("utf-8-sig"),
+                           file_name=f"{chave}_{nivel.lower()}_{ano}.csv", mime="text/csv")
     if chave == "tiss":
         notas.append("Vale o município onde o beneficiário mora, não onde o hospital fica.")
     if chave == "sib":
         notas.append("Fotografia mais recente; não conferi se inclui planos odontológicos.")
     if taxa:
-        notas.append("Taxa bruta, sem ajustar por idade. Visão exploratória, não é um resultado validado do projeto.")
+        notas.append("Taxa bruta, sem ajustar por idade. Visão exploratória, não é um resultado validado do projeto. "
+                     + ("População: projeção do IBGE por estado."
+                        if nivel == "Estados" else
+                        "População: estimativa municipal do IBGE; as de 2015 a 2021 e as de 2024 em diante são de "
+                        "revisões diferentes, então não compare as duas fases."))
     if notas:
         st.caption(" ".join(notas))
 
