@@ -274,11 +274,13 @@ elif secao == SECOES[1]:
     vis = fontes if grupo == "Todos" else fontes[fontes["grupo"] == grupo]
     base = st.selectbox("Base", vis["base"].tolist(), key="origem_base")
     f = vis[vis["base"] == base].iloc[0]
-    falta = "Não verificado" in (f["link"], f["script"], f["baixado_em"])
+    campos = (f["link"], f["script"], f["baixado_em"])
+    falta = any("Não verificado" in c for c in campos)
+    sem_registro = any(c.startswith("Não registrado") or "não registrada" in c for c in campos)
     cor = fig.COR[COR_DA_BASE.get(base, "outros")]
     st.markdown(
         f'<div class="ficha" style="--cor:{cor}"><h3>{f["base"]}<span class="etiqueta">'
-        f'{"falta conferir" if falta else "conferido"}</span></h3>{f["o_que_e"]}.'
+        f'{"falta conferir" if falta else ("origem parcialmente sem registro" if sem_registro else "conferido")}</span></h3>{f["o_que_e"]}.'
         f'<div class="campo"><b>Fonte:</b> {f["fonte"]}</div>'
         f'<div class="campo"><b>Link:</b> <code>{f["link"]}</code></div>'
         f'<div class="campo"><b>Como foi obtida:</b> {f["como_obtido"]}</div>'
@@ -287,8 +289,11 @@ elif secao == SECOES[1]:
         + (f'<div class="campo"><b>Gera o agregado:</b> <code>{f["agregado"]}</code></div>' if f["agregado"] else "")
         + (f'<div class="campo" style="color:#9aa4b2">{f["verificado"]}</div>' if f["verificado"] else "")
         + "</div>", unsafe_allow_html=True)
-    nv = int(fontes.apply(lambda r: "Não verificado" in (r["link"], r["script"], r["baixado_em"]), axis=1).sum())
-    st.caption(f"{nv} das {len(fontes)} bases ainda têm algum campo de proveniência por conferir.")
+    nv = int(fontes.apply(lambda r: any("Não verificado" in r[c] for c in ("link", "script", "baixado_em")), axis=1).sum())
+    nr = int(fontes.apply(lambda r: any(r[c].startswith("Não registrado") or "não registrada" in r[c]
+                                       for c in ("link", "script", "baixado_em")), axis=1).sum())
+    st.caption(f"{nv} das {len(fontes)} bases com campo por conferir; {nr} com link ou data original sem registro "
+               f"(arquivo enviado pela equipe do projeto ou original não guardado).")
 
 # ------------------------------------------------------------------ 2. período
 elif secao == SECOES[2]:
