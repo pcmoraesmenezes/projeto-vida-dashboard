@@ -424,6 +424,9 @@ elif secao == SECOES[3]:
         st.dataframe(tabela, hide_index=True, width="stretch", height=320)
         st.download_button("Baixar CSV", tabela.to_csv(index=False).encode("utf-8-sig"),
                            file_name=f"{chave}_{nivel.lower()}_{ano}.csv", mime="text/csv")
+    meses_ano = incompletos_chave(chave).get(int(ano))
+    if meses_ano:
+        notas.insert(0, f"{ano} está incompleto: só {meses_ano} meses de dado, então o total não é comparável com os anos fechados.")
     if chave == "tiss":
         notas.append("Vale o município onde o beneficiário mora, não onde o hospital fica.")
     if chave == "sib":

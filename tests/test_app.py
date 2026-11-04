@@ -79,3 +79,27 @@ def test_mapa_todas_as_combinacoes():
                     for ano in ops[:: max(1, len(ops) // 4)] + [ops[-1]]:
                         at.select_slider[0].set_value(ano).run()
                         assert not at.exception, (base, nivel, medida, ano)
+
+
+def _anos(at):
+    return [str(o) for o in at.select_slider[0].options]  # no AppTest as opções vêm como texto
+
+
+def test_taxa_por_estado_cobre_2022_e_2023_e_exclui_ano_incompleto():
+    at = novo(SECOES[3])
+    for base, ultimo in (("sim", "2024"), ("sih", "2025")):
+        at.radio(key="mapa_base").set_value(base).run()
+        at.radio(key="mapa_medida").set_value("Por 100 mil habitantes").run()
+        anos = _anos(at)
+        assert {"2000", "2022", "2023", ultimo} <= set(anos), base
+        assert "2026" not in anos, base          # 2026 do SIH tem só 7 meses
+
+
+def test_ano_incompleto_do_sih_avisa_no_mapa():
+    at = novo(SECOES[3])
+    at.radio(key="mapa_base").set_value("sih").run()
+    at.select_slider[0].set_value(2026).run()
+    assert not at.exception
+    assert any("2026 está incompleto" in c.value and "7 meses" in c.value for c in at.caption)
+    at.select_slider[0].set_value(2024).run()
+    assert not any("incompleto" in c.value for c in at.caption)

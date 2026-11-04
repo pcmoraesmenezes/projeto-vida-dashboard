@@ -82,3 +82,13 @@ def test_sih_atual_bate_com_a_tabela_de_resumo_do_projeto():
     s = total("sih")
     assert s[2000] == 11_937_323 - 1   # 1 internação de 2000 sem município de residência válido (log da montagem)
     assert s[2008] == 10_743_603       # nenhuma sem município
+
+
+def test_sih_2025_e_2026_dos_dbc_seguem_a_relacao_dos_anos_anteriores():
+    """2025 e 2026 vieram direto dos .dbc (scripts/agg_sih_municipio_dbc.py). Contra a 1ª versão do agregado, que inclui
+    AIH de longa permanência, a razão é estável: 0,9895 em 2023, 0,9906 em 2024, 0,9908 em 2025 e 2026."""
+    ref = {int(k): v for k, v in perfil["sihsus_internacoes.csv"]["por_ano"].items()}
+    s = total("sih")
+    assert {2025, 2026} <= set(s.index)
+    for ano in (2023, 2024, 2025, 2026):
+        assert 0.985 < s[ano] / ref[ano] < 0.995, (ano, s[ano] / ref[ano])

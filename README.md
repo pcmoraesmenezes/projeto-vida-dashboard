@@ -49,6 +49,8 @@ navegador a cada redesenho.
 | `perfil_agregados.json` | `scripts/perfil_agregados.py` | agregados do projeto |
 | `municipios.csv` (TISS e IBGE) | `scripts/perfil_municipios.py` | agregados do projeto |
 | `municipios.csv` (óbitos e internações no SUS) | `scripts/agg_municipios_bruto.py` | arquivos brutos do SIM e parquet do SIH |
+| `municipios.csv` (internações no SUS, 2025 e 2026) | `scripts/agg_sih_municipio_dbc.py` | arquivos `.dbc` do DATASUS |
+| `pop_uf_projecao.csv` | `scripts/pop_uf_projecao.py` | agregado de população por estado |
 | `municipios.csv` (vínculos com planos) | `scripts/agg_sib_municipio.sh` | arquivos do SIB por UF |
 | `municipios.csv` (montagem e conferência) | `scripts/montar_municipios.py` | saídas dos três acima |
 
@@ -58,4 +60,9 @@ Observações sobre os dados:
 - No parquet do SIH cada internação aparece uma vez por diagnóstico; só o principal conta a internação.
 - A população por município do IBGE não tem 2022 e 2023. A taxa por 100 mil habitantes só existe nos anos com
   população, é bruta (sem ajuste por idade) e é uma visão exploratória.
+- A população por estado vem da projeção do IBGE (uma série só, de 2000 a 2024 e além). A população por município
+  vem das estimativas municipais, que de 2015 a 2021 e de 2024 em diante são de revisões diferentes (a soma por
+  estado difere da projeção em até 10% nos anos antigos); por isso a taxa por município só existe nesses anos e
+  não deve ser comparada entre as duas fases.
+- Ano incompleto (o SIH de 2026 tem 7 meses) aparece no mapa com aviso e fica de fora da taxa.
 - Município com menos de 5 casos fica cinza no mapa.
