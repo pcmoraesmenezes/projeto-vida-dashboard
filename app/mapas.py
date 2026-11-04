@@ -88,7 +88,13 @@ def mapa(geo_dados, geo_uf, locs, valores, hover, cor, usar_log=False, titulo_ba
     # enquadramento fixo no Brasil (o ajuste automático deixava o mapa pequeno no meio da área)
     fig.update_geos(lonaxis_range=[-74.5, -33.5], lataxis_range=[-34.5, 5.8], visible=False,
                     bgcolor=FUNDO_TRANSPARENTE, domain=dict(x=[0, 1], y=[0, 1]))
-    return _layout(fig, altura)
+    _layout(fig, altura)
+    fig.update_layout(dragmode=False)  # sem arrastar nem zoom: a roda do mouse deve rolar a página, não o mapa
+    return fig
+
+
+# Configuração do componente de mapa: sem zoom pela roda do mouse e sem barra de ferramentas.
+CONFIG_MAPA = {"responsive": True, "scrollZoom": False, "displayModeBar": False}
 
 
 def barras(rotulos, valores, textos, cor, ref_valor=None, ref_texto="", altura=420):

@@ -287,10 +287,11 @@ elif secao == SECOES[1]:
     campos = (f["link"], f["script"], f["baixado_em"])
     falta = any("Não verificado" in c for c in campos)
     sem_registro = any(c.startswith("Não registrado") or "não registrada" in c for c in campos)
+    inferida = "inferida" in f["verificado"].lower()
     cor = fig.COR[COR_DA_BASE.get(base, "outros")]
     st.markdown(
         f'<div class="ficha" style="--cor:{cor}"><h3>{f["base"]}<span class="etiqueta">'
-        f'{"falta conferir" if falta else ("origem parcialmente sem registro" if sem_registro else "conferido")}</span></h3>{f["o_que_e"]}.'
+        f'{"falta conferir" if falta else ("origem inferida" if inferida else ("origem parcialmente sem registro" if sem_registro else "conferido"))}</span></h3>{f["o_que_e"]}.'
         f'<div class="campo"><b>Fonte:</b> {f["fonte"]}</div>'
         f'<div class="campo"><b>Link:</b> <code>{f["link"]}</code></div>'
         f'<div class="campo"><b>Como foi obtida:</b> {f["como_obtido"]}</div>'
@@ -414,7 +415,7 @@ elif secao == SECOES[3]:
             notas.append(f"{inteiro(fora)} registros ficam fora do mapa por não ter município válido.")
     ca, cb = st.columns([2.3, 1])
     with ca:
-        st.plotly_chart(mapa, width="stretch", config={"responsive": True})
+        st.plotly_chart(mapa, width="stretch", config=fig.CONFIG_MAPA)
     with cb:
         st.markdown(f"**{rank_tit}, {ano}**")
         st.plotly_chart(rank, width="stretch", config={"responsive": True})
