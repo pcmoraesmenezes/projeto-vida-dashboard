@@ -110,8 +110,8 @@ def test_ano_incompleto_do_sih_avisa_no_mapa():
     assert not any("incompleto" in c.value for c in at.caption)
 
 
-def test_situacao_mostra_os_tres_grupos():
+def test_situacao_mostra_o_feito_e_o_que_aguarda_validacao():
     at = novo(SECOES[5])
-    assert [m.value for m in at.markdown if m.value.startswith("##### ")] == [
-        "##### Feito", "##### Aguardando retorno", "##### Em aberto"]
-    assert len(at.table) == 3
+    texto = " ".join(m.value for m in at.markdown)
+    assert "O que foi feito" in texto and "Aguardando validação" in texto
+    assert "Próximos passos" in texto and "- [ ] " in texto

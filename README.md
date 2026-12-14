@@ -55,7 +55,7 @@ navegador a cada redesenho.
 | `municipios.csv` (montagem e conferência) | `scripts/montar_municipios.py` | saídas dos três acima |
 | `series_sib.csv`, `series_tiss.csv` e amostra por evento | `scripts/extrair_series.py` e `scripts/gravar_series.py` | vínculos em junho, número da ANS e agregado por evento |
 | `conferencias.csv` | escrito à mão | resultado das conferências contra outras fontes |
-| `situacao.csv` | escrito à mão | o que está feito, aguardando e em aberto |
+| `situacao.md` | escrito à mão | o que foi feito, o que aguarda validação e os próximos passos (marcar com `[x]`) |
 | correções de planos, óbitos de 2024, SIH estimado e GBD | `scripts/extrair_correcoes.py` e `scripts/aplicar_correcoes.py` | agregado por evento, SIM de 2024, linhas estimadas do SIH e agregado do IHME |
 
 Observações sobre os dados:

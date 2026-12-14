@@ -535,11 +535,8 @@ elif secao == SECOES[3]:
 
 # ------------------------------------------------------------------ 5. situação
 elif secao == SECOES[5]:
-    titulo(SECOES[5], "O que está pronto, o que espera resposta e o que falta decidir.")
-    situacao = pd.read_csv(DATA / "situacao.csv")
-    for grupo, itens in situacao.groupby("grupo", sort=False):
-        st.markdown(f"##### {grupo}")
-        st.table(itens[["item", "detalhe"]].rename(columns={"item": "O quê", "detalhe": "Detalhe"}).set_index("O quê"))
+    titulo(SECOES[5], "O que foi feito, o que aguarda validação e o que falta.")
+    st.markdown((DATA / "situacao.md").read_text(encoding="utf-8"))
 
 # ------------------------------------------------------------------ 4. cruzamentos
 else:
