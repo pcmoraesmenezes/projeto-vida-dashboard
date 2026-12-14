@@ -141,6 +141,20 @@ def serie_anual(anos, valores, cor, incompletos=None, rotulo_y=""):
     return _layout(fig, 340)
 
 
+def comparacao(anos, series, rotulo_y=""):
+    """Várias contagens do mesmo total por ano. series: lista de (nome, valores, cor, traço)."""
+    fig = go.Figure()
+    for nome, valores, cor, traco in series:
+        fig.add_trace(go.Scatter(x=list(anos), y=list(valores), name=nome, mode="lines",
+                                 line=dict(color=cor, width=2.5, dash=traco),
+                                 hovertemplate="%{x}: %{y:,.0f}<extra>" + nome + "</extra>"))
+    fig.update_xaxes(showgrid=False, title="")
+    fig.update_yaxes(gridcolor=GRADE, title=rotulo_y, rangemode="tozero", tickformat=",.0f")
+    _layout(fig, 380)
+    fig.update_layout(legend=dict(orientation="h", y=1.12, x=0), margin=dict(l=0, r=10, t=50, b=0))
+    return fig
+
+
 def periodo(nomes, inicio, fim, cores, anos_com_dado, altura=420):
     """Uma barra por tabela, do primeiro ao último ano, na cor da família do dado."""
     fig = go.Figure(go.Bar(y=nomes, x=[f - i + 1 for i, f in zip(inicio, fim)], base=inicio, orientation="h",

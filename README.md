@@ -53,10 +53,15 @@ navegador a cada redesenho.
 | `pop_uf_projecao.csv` | `scripts/pop_uf_projecao.py` | agregado de população por estado |
 | `municipios.csv` (vínculos com planos) | `scripts/agg_sib_municipio.sh` | arquivos do SIB por UF |
 | `municipios.csv` (montagem e conferência) | `scripts/montar_municipios.py` | saídas dos três acima |
+| `series_sib.csv`, `series_tiss.csv` e amostra por evento | `scripts/extrair_series.py` e `scripts/gravar_series.py` | vínculos em junho, número da ANS e agregado por evento |
+| `conferencias.csv` | escrito à mão | resultado das conferências contra outras fontes |
+| `situacao.csv` | escrito à mão | o que está feito, aguardando e em aberto |
+| correções de planos, óbitos de 2024, SIH estimado e GBD | `scripts/extrair_correcoes.py` e `scripts/aplicar_correcoes.py` | agregado por evento, SIM de 2024, linhas estimadas do SIH e agregado do IHME |
 
 Observações sobre os dados:
 
 - Os arquivos do SIM de 2022 e 2023 vêm sem linha de cabeçalho; os nomes das colunas vêm de 2021 e de 2024.
+- `estimativas_sih.csv` diz quais meses do SIH são estimados; o painel avisa na tela.
 - No parquet do SIH cada internação aparece uma vez por diagnóstico; só o principal conta a internação.
 - A população por município do IBGE não tem 2022 e 2023. A taxa por 100 mil habitantes só existe nos anos com
   população, é bruta (sem ajuste por idade) e é uma visão exploratória.

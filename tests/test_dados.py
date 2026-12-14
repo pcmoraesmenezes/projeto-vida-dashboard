@@ -80,7 +80,8 @@ def test_taxas_brutas_brasil_em_faixa_plausivel():
 def test_sih_atual_bate_com_a_tabela_de_resumo_do_projeto():
     """Valores de saidas/sih_2000_2024/resumo_por_ano.csv (conferidos na máquina do projeto em 04/11/2026)."""
     s = total("sih")
-    assert s[2000] == 11_937_323 - 1   # 1 internação de 2000 sem município de residência válido (log da montagem)
+    # 1 internação sem município de residência válido; o restante é o resumo mais a estimativa de RR
+    assert s[2000] == pytest.approx(11_937_323 - 1 + 15_623.17 - 9_295, abs=0.01)
     assert s[2008] == 10_743_603       # nenhuma sem município
 
 
@@ -92,3 +93,24 @@ def test_sih_2025_e_2026_dos_dbc_seguem_a_relacao_dos_anos_anteriores():
     assert {2025, 2026} <= set(s.index)
     for ano in (2023, 2024, 2025, 2026):
         assert 0.985 < s[ano] / ref[ano] < 0.995, (ano, s[ano] / ref[ano])
+
+
+def test_totais_das_fontes_corrigidas():
+    assert sum(perfil["tiss_cons_eventos.csv"]["por_ano"].values()) == 70_039_837
+    assert perfil["sim_obitos.csv"]["por_ano"]["2024"] == 1_532_015
+    sih = mun[mun["base"] == "sih"]
+    for uf, ano, esperado in (("14", 2000, 15_623.17), ("16", 2007, 35_505.0)):
+        t = sih[(sih["ano"] == ano) & sih["cod"].str.startswith(uf)]
+        assert t["valor"].sum() == pytest.approx(esperado, abs=0.01)
+
+
+def test_series_de_planos():
+    tiss = pd.read_csv(D / "series_tiss.csv").set_index("ano")
+    assert tiss["eventos"].sum() == 62_229_738
+    assert tiss["obitos"].sum() == 784_963
+    assert tiss["obitos_sem_gestacao"].sum() == 779_024
+    for ano, n in tiss["eventos"].items():
+        assert n == perfil["tiss_cons_eventos.csv"]["por_ano"][str(ano)], ano
+    sib = pd.read_csv(D / "series_sib.csv").set_index("ano")
+    assert sib.loc[2024, "ans"] == 51_409_943
+    assert (sib["vinculos_ampliada"] >= sib["vinculos_estrita"]).all()

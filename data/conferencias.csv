@@ -1,0 +1,7 @@
+base,contra,resultado
+Óbitos,TabNet do DATASUS,O total de 2024 é igual nas 27 UFs
+Internações no SUS,TabNet do DATASUS,"Igual em 20 dos 25 anos (2000 a 2024). Em 2009, 2021, 2022, 2023 e 2024 a contagem daqui é um pouco maior (no máximo 0,04%), sem causa medida"
+Internações em planos,Os arquivos compactados da ANS,"Os 3.564 arquivos extraídos têm o mesmo tamanho e a mesma soma de verificação do original"
+Internações em planos,Identificador de cada evento,Nenhum evento aparece duas vezes de 2015 a 2025
+Internações em planos,Outra base da ANS usada em estudo publicado (D-TISS),"Não é a mesma base: a seleção de operadoras é outra e não dá para reproduzir aqui"
+Vínculos com planos,"Base da própria ANS por operadora e estado (9 estados, 2 meses)","A regra de contratação usada na série fica em média 6,6% abaixo nos planos médicos; uma regra testada fica a 1,4%. A série não foi refeita"

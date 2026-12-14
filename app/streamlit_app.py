@@ -43,8 +43,8 @@ SECOES = [
     "1. De onde vêm os dados?",
     "2. De quando são?",
     "3. Onde estão no país?",
-    "4. Como é um registro?",
-    "5. Como as bases se cruzam?",
+    "4. Como as bases se cruzam?",
+    "5. Onde paramos?",
 ]
 
 # Uma família por tipo de dado: nome de uso comum, cor fixa, tabela do perfil, unidade.
@@ -73,6 +73,12 @@ TABELAS = {
 }
 BRUTO_DO_AGREGADO = {"sim_obitos.csv": "SIM", "sihsus_internacoes.csv": "SIH",
                      "tiss_cons_eventos.csv": "TISS", "sib_vinculos.csv": "SIB"}
+# Tabelas agregadas que saem de cada fonte; fonte fora daqui só tem a ficha.
+AGREGADOS_DA_BASE = {"SIM": ["sim_obitos.csv"], "SIH-SUS": ["sihsus_internacoes.csv"],
+                     "TISS hospitalar": ["tiss_cons_eventos.csv"], "SIB": ["sib_vinculos.csv"],
+                     "IBGE": ["ibge_pop.csv", "ibge_pop_municipio.csv"], "WPP": ["wpp_pop.csv"],
+                     "WHO": ["who_obitos.csv"], "GBD 2023": ["gbd_obitos.csv"], "SOA": ["tabuas_soa_iba.csv"],
+                     "IBA": ["tabuas_soa_iba.csv"]}
 COR_DA_BASE = {"SIM": "obitos", "WHO": "obitos", "GBD 2023": "obitos", "SIH-SUS": "sus", "TISS hospitalar": "planos",
                "SIB": "vinculos", "Cadastro de operadoras (cadop)": "vinculos", "Lista de planos (pda-008)": "vinculos",
                "TabNet de junho (ANS)": "vinculos", "IBGE": "pop", "WPP": "pop", "SOA": "outros", "IBA": "outros"}
@@ -87,18 +93,22 @@ CRUZAMENTOS = {
     "SIB × lista de planos": ("Feito", "operadora + código do plano", "contar_vinculos_sib.py",
                               "Fica só o plano médico-hospitalar e conta quem estava ativo em 30 de junho de cada ano.",
                               "As datas têm só o mês: 30 de junho é aproximação."),
-    "SIB × cadastro de operadoras": ("Feito, aguarda validação", "operadora", "sib_ampliada.py",
+    "SIB × cadastro de operadoras": ("Feito, regra sem confirmação", "operadora", "sib_ampliada.py",
                                      "Soma os vínculos sem código de plano e desconta a parte odontológica de cada "
-                                     "operadora.", "A regra ainda não foi confirmada por quem a pediu."),
-    "SIB × TabNet": ("Feito, com diferença sem explicação", "total de junho de cada ano", "contar_vinculos_sib.py",
+                                     "operadora.", "Entregue; não há registro de confirmação da regra por quem a pediu."),
+    "SIB × TabNet": ("Encerrado, série não refeita", "total de junho de cada ano", "contar_vinculos_sib.py",
                      "Só confere totais, não une linhas.",
-                     "De 2008 em diante o SIB fica de 3 a 4,5 milhões abaixo do TabNet."),
+                     "Causa provável da diferença: a regra da data de contratação, testada em 9 estados. Decidido não "
+                     "refazer a série."),
     "SIH × ABI": ("Código pronto, falta o arquivo", "número da AIH", "sih_rd_abi.py",
                   "Marca as internações do SUS que são de pessoas com plano de saúde.",
                   "Ainda não rodou com a ABI real."),
-    "Óbitos × população": ("Não feito", "ano, UF, sexo e idade", "não existe",
-                           "Os dois agregados têm as mesmas chaves, mas nenhum script faz a divisão.",
+    "Óbitos × população": ("Fica com quem analisa", "ano, UF, sexo e idade", "não existe",
+                           "O projeto entrega contagens; a taxa é calculada por quem analisa.",
                            "Os códigos de sexo e de UF diferem entre as bases."),
+    "Planos × Mapa Assistencial": ("Não feito", "ano e estado", "não existe",
+                                   "Compararia as internações em planos com o total que a ANS publica.",
+                                   "Esse total só está no painel interativo da ANS; falta exportar a planilha."),
     "Países (OMS e ONU)": ("Feito", "nome do país", "06-who-inspecao.R e 09-wpp-extracao.R",
                            "Associa cada país aos códigos da OMS e da ONU.", ""),
 }
@@ -117,14 +127,17 @@ GRAFO = """digraph G {
  IBG [label="População\\n(IBGE)", fillcolor="#8d6cc4"];
  WHO [label="Óbitos de países\\n(OMS)", fillcolor="#d9585a"];
  WPP [label="População de países\\n(ONU)", fillcolor="#8d6cc4"];
+ TIS [label="Internações em planos\\n(TISS)", fillcolor="#2e9e66"];
+ MAP [label="Mapa Assistencial\\n(ANS)", fillcolor="#2e9e66"];
  PAI [label="Tabela de países", fillcolor="#7d8795"];
  SIB -> PDA [label="operadora + plano\\nfeito"];
- SIB -> CAD [label="operadora\\nfeito, aguarda validação"];
- SIB -> TAB [label="total de junho\\nfeito, difere"];
+ SIB -> CAD [label="operadora\\nfeito, sem confirmação"];
+ SIB -> TAB [label="total de junho\\nencerrado, difere"];
  SIH -> ABI [label="número da AIH\\nfalta o arquivo", style=dashed];
- SIM -> IBG [label="ano, UF, sexo, idade\\nnão feito", style=dotted];
+ SIM -> IBG [label="ano, UF, sexo, idade\\ncom quem analisa", style=dotted];
  WHO -> PAI [label="nome do país\\nfeito"];
  WPP -> PAI [label="nome do país\\nfeito"];
+ TIS -> MAP [label="ano e estado\\nnão feito", style=dotted];
 }"""
 
 
@@ -137,7 +150,11 @@ def carregar():
     nomes = pd.read_csv(DATA / "municipios_nomes.csv", dtype=str)
     nomes = {c[:6]: f"{n} ({u})" for c, n, u in zip(nomes["cod7"], nomes["nome"], nomes["uf"])}
     popproj = pd.read_csv(DATA / "pop_uf_projecao.csv")
-    return perfil, fontes, amostras, mun, nomes, popproj
+    estim = pd.read_csv(DATA / "estimativas_sih.csv")
+    sib = pd.read_csv(DATA / "series_sib.csv").set_index("ano")
+    tiss = pd.read_csv(DATA / "series_tiss.csv").set_index("ano")
+    conf = pd.read_csv(DATA / "conferencias.csv")
+    return perfil, fontes, amostras, mun, nomes, popproj, estim, sib, tiss, conf
 
 
 @st.cache_resource
@@ -148,7 +165,7 @@ def carregar_geo():
     return uf, m, sete
 
 
-perfil, fontes, amostras, mun, nomes, popproj = carregar()
+perfil, fontes, amostras, mun, nomes, popproj, estim, sib_junho, tiss_evento, conferencias = carregar()
 
 
 # ------------------------------------------------------------------ formatação
@@ -166,6 +183,28 @@ def milhoes(n):
 
 def ir(secao):
     st.session_state["secao"] = secao
+
+
+def aviso_estimativa(ano):
+    """Frase sobre a parte estimada das internações no SUS em um ano; vazia quando o ano é todo medido."""
+    e = estim[estim["ano"] == ano]
+    if e.empty:
+        return ""
+    ufs = " e ".join(UF[str(u)] for u in e["uf"].unique())
+    meses = "1 mês" if len(e) == 1 else f"{len(e)} meses"
+    return (f"Em {ano}, {inteiro(e['estimado'].sum())} internações de moradores de {ufs} são estimativa: "
+            f"o DATASUS não tem o arquivo de {meses}.")
+
+
+SERIES = {"sim": "Óbitos", "sih": "Internações no SUS", "tiss": "Internações em planos de saúde",
+          "obito_plano": "Óbitos em internações de planos", "diagnostico": "Internações de planos com diagnóstico",
+          "vinculos": "Vínculos com planos em junho"}
+
+
+def falta_para_ans():
+    """Quanto a contagem com os vínculos sem código fica abaixo da ANS, por ano, de 2008 em diante."""
+    s = sib_junho.loc[2008:]
+    return s["ans"] - s["vinculos_ampliada"]
 
 
 def titulo(texto, sub):
@@ -271,15 +310,16 @@ if secao == SECOES[0]:
         cartao("Habitantes (IBGE)", milhoes(p.iloc[-1]), f"estimativa de {p.index[-1]}", "pop")
     st.markdown("##### Por onde começar")
     b = st.columns(5)
-    for col, s, txt in zip(b, SECOES[1:], ["De onde vêm?", "De quando são?", "Onde estão?", "Como é um registro?",
-                                           "Como se cruzam?"]):
+    for col, s, txt in zip(b, SECOES[1:], ["De onde vêm?", "De quando são?", "Onde estão?", "Como se cruzam?",
+                                           "Onde paramos?"]):
         col.button(txt, key=f"hub_{s}", on_click=ir, args=(s,), width="stretch")
     st.caption("Este painel mostra os dados que o projeto tem, não resultados de análise. As internações em planos "
-               "somam linhas do arquivo, não eventos distintos.")
+               "contam cada evento uma vez. "
+               + " ".join(aviso_estimativa(a) for a in sorted(estim["ano"].unique())))
 
 # ------------------------------------------------------------------ 1. origem
 elif secao == SECOES[1]:
-    titulo(SECOES[1], "Cada base, a fonte oficial, como foi baixada e por qual script.")
+    titulo(SECOES[1], "Cada base: a fonte oficial, como foi obtida e um exemplo de linha.")
     grupo = st.radio("Tipo de dado", ["Todos"] + sorted(fontes["grupo"].unique()), horizontal=True, key="origem_grupo")
     vis = fontes if grupo == "Todos" else fontes[fontes["grupo"] == grupo]
     base = st.selectbox("Base", vis["base"].tolist(), key="origem_base")
@@ -306,6 +346,30 @@ elif secao == SECOES[1]:
     st.caption(f"{nv} das {len(fontes)} bases com campo por conferir; {nr} com link ou data original sem registro "
                f"(arquivo enviado pela equipe do projeto ou original não guardado).")
 
+    chave = BRUTO_DO_AGREGADO.get(AGREGADOS_DA_BASE.get(base, [""])[0])
+    if chave:
+        r = amostras["brutos"][chave]
+        st.markdown(f"##### Uma linha do dado bruto: {r['uma_linha_e']}")
+        st.dataframe(pd.DataFrame(r["linhas"], columns=r["colunas"]), hide_index=True, width="stretch")
+        st.caption(f"{r['arquivo']}, {r['n_colunas']} colunas (aqui só algumas). {r['como_ler']}")
+    for ag in AGREGADOS_DA_BASE.get(base, []):
+        info = perfil[ag]
+        st.markdown(f"##### Agregado: {TABELAS[ag][0]}")
+        am = amostras["agregados"][ag]
+        st.dataframe(pd.DataFrame(am["linhas"], columns=am["colunas"]), hide_index=True, width="stretch")
+        st.caption(f"Uma linha por combinação de chaves; {inteiro(info['linhas'])} linhas no total.")
+        if ag == "wpp_pop.csv":
+            st.warning("A população do WPP vem em milhares de pessoas.")
+        if ag == "sib_vinculos.csv":
+            st.warning("Só a fotografia mais recente, com vínculos ativos e inativos.")
+        if ag == "tiss_cons_eventos.csv":
+            st.caption(f"Conta eventos e óbitos, de {tiss_evento.index[0]} a {tiss_evento.index[-1]}.")
+        if ag == "gbd_obitos.csv":
+            st.caption(f"Locais: {', '.join(info['locais'])}. Só com o total de todas as causas: "
+                       f"{', '.join(info['locais_sem_causa_respiratoria'])}.")
+    if base not in AGREGADOS_DA_BASE:
+        st.caption("Arquivo de apoio: não há exemplo de linha no painel.")
+
 # ------------------------------------------------------------------ 2. período
 elif secao == SECOES[2]:
     titulo(SECOES[2], "Do primeiro ao último ano de cada base, e quanto há em cada ano.")
@@ -319,18 +383,45 @@ elif secao == SECOES[2]:
                if it[k]["anos_distintos"] < it[k]["ano_max"] - it[k]["ano_min"] + 1]
     if buracos:
         st.warning("Faltam anos dentro da faixa em: " + "; ".join(buracos) + ".")
-    chave = st.radio("Quanto há em cada ano", ["sim", "sih", "tiss"], horizontal=True, key="serie_base",
-                     format_func=lambda k: FAMILIAS[k]["nome"])
-    fam = FAMILIAS[chave]
-    pa = serie_total(chave)
-    inc = incompletos_chave(chave)
-    f2 = fig.serie_anual(pa.index, pa.values, fig.COR[fam["cor"]], inc, rotulo_y=fam["unidade"].capitalize())
-    if chave == "sim":
-        f2.add_vline(x=1996, line_dash="dot", line_color=fig.TEXTO_SUAVE, annotation_text="CID-10 (CID-9 até 1995)",
-                     annotation_font_color=fig.TEXTO_SUAVE)
-    st.plotly_chart(f2, width="stretch", config={"responsive": True})
-    ult = pa.index[-1] if pa.index[-1] not in inc else pa.index[-2]
-    st.success(f"{fam['nome']}: {inteiro(pa.iloc[0])} em {pa.index[0]} e {inteiro(pa.loc[ult])} em {ult}.")
+    chave = st.radio("Quanto há em cada ano", list(SERIES), horizontal=True, key="serie_base",
+                     format_func=SERIES.get)
+    if chave == "vinculos":
+        st.caption("Vínculos ativos em junho, contados de duas formas e comparados com o número que a ANS publica.")
+        st.plotly_chart(fig.comparacao(sib_junho.index, [
+            ("Número publicado pela ANS", sib_junho["ans"], fig.TEXTO_SUAVE, "solid"),
+            ("Aqui, somando os vínculos sem código de plano", sib_junho["vinculos_ampliada"], fig.COR["vinculos"], "solid"),
+            ("Aqui, só plano médico identificado", sib_junho["vinculos_estrita"], fig.COR["vinculos"], "dot")],
+            "Vínculos"), width="stretch", config={"responsive": True})
+        u = sib_junho.index[-1]
+        st.success(f"Em {u}: {milhoes(sib_junho.loc[u, 'vinculos_ampliada'])} aqui e "
+                   f"{milhoes(sib_junho.loc[u, 'ans'])} na ANS.")
+    elif chave == "obito_plano":
+        st.caption("Internações de planos que terminaram em óbito, pelo motivo de saída registrado.")
+        pa = tiss_evento["obitos"]
+        st.plotly_chart(fig.serie_anual(pa.index, pa.values, fig.COR["planos"], {}, "Óbitos"), width="stretch",
+                        config={"responsive": True})
+        gest = (tiss_evento["obitos"] - tiss_evento["obitos_sem_gestacao"]).sum()
+        st.success(f"{inteiro(pa.sum())} óbitos de {pa.index[0]} a {pa.index[-1]}, dos quais {inteiro(gest)} são de "
+                   "gestante ou do concepto.")
+    elif chave == "diagnostico":
+        st.caption("De cada 100 internações de planos, quantas trazem o código da doença.")
+        pa = tiss_evento["com_diagnostico"] / tiss_evento["eventos"] * 100
+        st.plotly_chart(fig.serie_anual(pa.index, pa.values, fig.COR["planos"], {}, "Com diagnóstico, em 100"),
+                        width="stretch", config={"responsive": True})
+        st.success(f"{decimal(pa.iloc[0])} em 100 em {pa.index[0]} e {decimal(pa.iloc[-1])} em 100 em {pa.index[-1]}.")
+    else:
+        fam = FAMILIAS[chave]
+        pa = serie_total(chave)
+        inc = incompletos_chave(chave)
+        f2 = fig.serie_anual(pa.index, pa.values, fig.COR[fam["cor"]], inc, rotulo_y=fam["unidade"].capitalize())
+        if chave == "sim":
+            f2.add_vline(x=1996, line_dash="dot", line_color=fig.TEXTO_SUAVE,
+                         annotation_text="CID-10 (CID-9 até 1995)", annotation_font_color=fig.TEXTO_SUAVE)
+        st.plotly_chart(f2, width="stretch", config={"responsive": True})
+        ult = pa.index[-1] if pa.index[-1] not in inc else pa.index[-2]
+        if chave == "sih":
+            st.caption(" ".join(aviso_estimativa(a) for a in sorted(estim["ano"].unique())))
+        st.success(f"{fam['nome']}: {inteiro(pa.iloc[0])} em {pa.index[0]} e {inteiro(pa.loc[ult])} em {ult}.")
 
 # ------------------------------------------------------------------ 3. mapa
 elif secao == SECOES[3]:
@@ -427,6 +518,8 @@ elif secao == SECOES[3]:
     meses_ano = incompletos_chave(chave).get(int(ano))
     if meses_ano:
         notas.insert(0, f"{ano} está incompleto: só {meses_ano} meses de dado, então o total não é comparável com os anos fechados.")
+    if chave == "sih" and aviso_estimativa(ano):
+        notas.insert(0, aviso_estimativa(ano))
     if chave == "tiss":
         notas.append("Vale o município onde o beneficiário mora, não onde o hospital fica.")
     if chave == "sib":
@@ -440,44 +533,32 @@ elif secao == SECOES[3]:
     if notas:
         st.caption(" ".join(notas))
 
-# ------------------------------------------------------------------ 4. registro
-elif secao == SECOES[4]:
-    titulo(SECOES[4], "Uma linha real do dado bruto e a linha do agregado que ela vira.")
-    ag = st.selectbox("Base", [k for k in TABELAS if k != "sih_atual"], format_func=lambda k: TABELAS[k][0],
-                      key="linha_base")
-    info = perfil[ag]
-    chave = BRUTO_DO_AGREGADO.get(ag)
-    if chave:
-        r = amostras["brutos"][chave]
-        st.markdown(f"##### Bruto: {r['uma_linha_e']}")
-        st.dataframe(pd.DataFrame(r["linhas"], columns=r["colunas"]), hide_index=True, width="stretch")
-        st.caption(f"{r['arquivo']}, {r['n_colunas']} colunas (aqui só algumas). {r['como_ler']}")
-        st.markdown("##### ⬇ Agregado: uma linha por combinação de chaves")
-    else:
-        st.markdown("##### Agregado: uma linha por combinação de chaves")
-    am = amostras["agregados"][ag]
-    st.dataframe(pd.DataFrame(am["linhas"], columns=am["colunas"]), hide_index=True, width="stretch")
-    st.caption(f"{inteiro(info['linhas'])} linhas no total.")
-    if ag == "wpp_pop.csv":
-        st.warning("A população do WPP vem em milhares de pessoas.")
-    if ag == "tiss_cons_eventos.csv":
-        st.warning("Neste agregado a contagem é de linhas, não de eventos distintos.")
-    if ag == "sib_vinculos.csv":
-        st.warning("Só a fotografia mais recente, com vínculos ativos e inativos.")
+# ------------------------------------------------------------------ 5. situação
+elif secao == SECOES[5]:
+    titulo(SECOES[5], "O que está pronto, o que espera resposta e o que falta decidir.")
+    situacao = pd.read_csv(DATA / "situacao.csv")
+    for grupo, itens in situacao.groupby("grupo", sort=False):
+        st.markdown(f"##### {grupo}")
+        st.table(itens[["item", "detalhe"]].rename(columns={"item": "O quê", "detalhe": "Detalhe"}).set_index("O quê"))
 
-# ------------------------------------------------------------------ 5. cruzamentos
+# ------------------------------------------------------------------ 4. cruzamentos
 else:
-    titulo(SECOES[5], "Quais bases foram ligadas, por qual chave e em que pé está cada ligação.")
+    titulo(SECOES[4], "Quais bases foram ligadas, em que pé está cada ligação e o que foi conferido.")
     st.graphviz_chart(GRAFO)  # tamanho natural: esticar a largura escala o desenho além da altura da tela
-    st.caption("Linha cheia: feito. Tracejada: falta o arquivo. Pontilhada: não feito. A cor da caixa é a da família do "
-               "dado, a mesma dos outros gráficos. Ainda sem nenhum cruzamento: internações em planos (TISS), óbitos "
-               "estimados (IHME) e tábuas de mortalidade (SOA e IBA).")
+    st.caption("Linha cheia: feito. Tracejada: falta o arquivo. Pontilhada: não feito aqui. A cor da caixa é a da "
+               "família do dado. Sem nenhum cruzamento: óbitos estimados (IHME) e tábuas de mortalidade (SOA e IBA).")
     nome = st.radio("Detalhe do cruzamento", list(CRUZAMENTOS), horizontal=True, key="cruz_nome")
     situacao, chave, script, faz, atencao = CRUZAMENTOS[nome]
     st.markdown(f"**{nome}** · {situacao}  \n**Une por:** {chave}  \n**Script:** `{script}`")
     st.markdown(faz)
     if atencao:
         st.caption(atencao)
+    if nome == "SIB × TabNet":
+        d = falta_para_ans()
+        st.caption(f"De {d.index[0]} em diante a contagem fica de {milhoes(d.min())} a {milhoes(d.max())} abaixo.")
     sim, ibge = perfil["sim_obitos.csv"], perfil["ibge_pop.csv"]
-    st.warning(f"A taxa de mortalidade oficial ainda não foi calculada: óbitos e população coincidem de "
-               f"{max(sim['ano_min'], ibge['ano_min'])} a {min(sim['ano_max'], ibge['ano_max'])}.")
+    st.info(f"Óbitos e população por estado coincidem de {max(sim['ano_min'], ibge['ano_min'])} a "
+            f"{min(sim['ano_max'], ibge['ano_max'])}.")
+    st.markdown("##### O que foi conferido contra outras fontes")
+    st.table(conferencias.rename(columns={"base": "Dado", "contra": "Conferido contra", "resultado": "Resultado"})
+             .set_index("Dado"))
